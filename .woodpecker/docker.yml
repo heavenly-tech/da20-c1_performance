@@ -1,0 +1,65 @@
+# Docker image build for linux/amd64 on omarchibald (docker socket).
+# arm64 matrix leg removed: Mac mini agent (linux/arm64) is offline.
+# Build-only on PRs and main pushes (no registry push).
+#
+# Agent backend: workspace lives in a per-pipeline volume (CI_WORKSPACE=/woodpecker/src),
+# not a host bind mount — only /var/run/docker.sock is passed through. Plain
+# `docker build .` from this step is fine (CLI reads context from the step mount).
+# Do not use nested `docker run -v "$(pwd)":...`; use --volumes-from "$(hostname)" -w
+# "$CI_WORKSPACE" if a nested run is ever needed.
+# Host docker is shared across pipelines: tag names with CI_PIPELINE_NUMBER/CI_COMMIT_SHA;
+# cleanup only those images — never `docker image prune -a`.
+# docker.sock in `volumes:` may lint as "Insufficient trust level" until repo is trusted (expected).
+when:
+  - event: pull_request
+  - event: push
+    branch: main
+
+labels:
+  platform: linux/amd64
+
+variables:
+  - &alpine_image alpine:3.20
+  - &docker_cli_image docker:27.4.0-cli
+
+steps:
+  - name: wasm-bindgen-cli pin matches Cargo.lock
+    image: *alpine_image
+    pull: false
+    commands:
+      - apk add --no-cache bash
+      - bash scripts/check-wasm-bindgen-pin.sh
+
+  - name: docker-amd64
+    image: *docker_cli_image
+    pull: false
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    commands:
+      - |
+        set -eu
+        SHA12=$(printf '%.12s' "$CI_COMMIT_SHA")
+        IMG="da20-c1-performance:ci-${CI_PIPELINE_NUMBER}-$${SHA12}"
+        trap 'docker rmi "$$IMG" 2>/dev/null || true' EXIT
+        docker build --progress=plain -t "$$IMG" .
+
+  - name: cleanup docker build image
+    image: *docker_cli_image
+    pull: false
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    when:
+      - status: [success, failure]
+    commands:
+      - |
+        SHA12=$(printf '%.12s' "$CI_COMMIT_SHA")
+        IMG="da20-c1-performance:ci-${CI_PIPELINE_NUMBER}-$${SHA12}"
+        docker rmi "$$IMG" 2>/dev/null || true
+
+  - name: cleanup workspace caches
+    image: *alpine_image
+    pull: false
+    when:
+      - status: [success, failure]
+    commands:
+      - rm -rf target .ci-cache
