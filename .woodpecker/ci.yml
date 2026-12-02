@@ -113,7 +113,7 @@ steps:
       - apt-get update
       - apt-get install -y --no-install-recommends nodejs npm
       - rm -rf /var/lib/apt/lists/*
-      - npm ci --cache "$NPM_CONFIG_CACHE"
+      - npm ci --cache "$$NPM_CONFIG_CACHE"
       - npx playwright install chromium
       - node scripts/ooc_input_limits.mjs
 
