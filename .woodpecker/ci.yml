@@ -3,6 +3,7 @@
 #
 # Workspace: CI_WORKSPACE=/woodpecker/src (per-pipeline volume). Steps run in-tree;
 # no nested docker runs. E2E binds 127.0.0.1:18081 inside the step network namespace.
+# Toolchain: rust-toolchain.toml (channel stable) via rustup; RUSTUP_HOME/CARGO_HOME in .ci-cache.
 when:
   - event: pull_request
   - event: push
@@ -12,7 +13,7 @@ labels:
   platform: linux/amd64
 
 variables:
-  - &rust_image rust:1.89.0-bookworm
+  - &rust_image rust:bookworm
   - &alpine_image alpine:3.20
   - &ci_env_setup |
       set -a
@@ -24,10 +25,11 @@ steps:
     image: *alpine_image
     pull: false
     commands:
-      - mkdir -p .ci-cache/cargo-home .ci-cache/target .ci-cache/npm \
+      - mkdir -p .ci-cache/rustup-home .ci-cache/cargo-home .ci-cache/target .ci-cache/npm \
           .ci-cache/ms-playwright
       - |
         cat > .ci-env <<'EOF'
+        export RUSTUP_HOME=.ci-cache/rustup-home
         export CARGO_HOME=.ci-cache/cargo-home
         export CARGO_TARGET_DIR=.ci-cache/target
         export CARGO_TERM_COLOR=always
@@ -41,7 +43,8 @@ steps:
     pull: false
     commands:
       - *ci_env_setup
-      - rustup component add rustfmt clippy
+      - rustup show active-toolchain
+      - rustup component add rustfmt clippy rust-src
       - rustup target add wasm32-unknown-unknown
       - |
         if [ ! -x "${CARGO_HOME}/bin/trunk" ]; then

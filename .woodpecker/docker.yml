@@ -1,5 +1,6 @@
 # Docker image build for linux/amd64 on omarchibald (docker socket).
 # arm64 matrix leg removed: Mac mini agent (linux/arm64) is offline.
+# Build-only on PRs and main pushes (no registry push).
 #
 # Agent backend: workspace lives in a per-pipeline volume (CI_WORKSPACE=/woodpecker/src),
 # not a host bind mount — only /var/run/docker.sock is passed through. Plain
@@ -10,6 +11,7 @@
 # cleanup only those images — never `docker image prune -a`.
 # docker.sock in `volumes:` may lint as "Insufficient trust level" until repo is trusted (expected).
 when:
+  - event: pull_request
   - event: push
     branch: main
 
@@ -36,9 +38,23 @@ steps:
     commands:
       - |
         set -eu
-        IMG="da20-c1-performance:ci-${CI_PIPELINE_NUMBER}-${CI_COMMIT_SHA:0:12}"
+        SHA12=$(printf '%.12s' "$CI_COMMIT_SHA")
+        IMG="da20-c1-performance:ci-${CI_PIPELINE_NUMBER}-${SHA12}"
+        trap 'docker rmi "$IMG" 2>/dev/null || true' EXIT
         docker build --progress=plain -t "$IMG" .
-        docker rmi "$IMG"
+
+  - name: cleanup docker build image
+    image: *docker_cli_image
+    pull: false
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    when:
+      - status: [success, failure]
+    commands:
+      - |
+        SHA12=$(printf '%.12s' "$CI_COMMIT_SHA")
+        IMG="da20-c1-performance:ci-${CI_PIPELINE_NUMBER}-${SHA12}"
+        docker rmi "$IMG" 2>/dev/null || true
 
   - name: cleanup workspace caches
     image: *alpine_image
