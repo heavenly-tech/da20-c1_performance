@@ -29,12 +29,12 @@ steps:
           .ci-cache/ms-playwright
       - |
         cat > .ci-env <<'EOF'
-        export RUSTUP_HOME=.ci-cache/rustup-home
-        export CARGO_HOME=.ci-cache/cargo-home
-        export CARGO_TARGET_DIR=.ci-cache/target
+        export RUSTUP_HOME="$CI_WORKSPACE/.ci-cache/rustup-home"
+        export CARGO_HOME="$CI_WORKSPACE/.ci-cache/cargo-home"
+        export CARGO_TARGET_DIR="$CI_WORKSPACE/.ci-cache/target"
         export CARGO_TERM_COLOR=always
-        export PLAYWRIGHT_BROWSERS_PATH=.ci-cache/ms-playwright
-        export NPM_CONFIG_CACHE=.ci-cache/npm
+        export PLAYWRIGHT_BROWSERS_PATH="$CI_WORKSPACE/.ci-cache/ms-playwright"
+        export NPM_CONFIG_CACHE="$CI_WORKSPACE/.ci-cache/npm"
         export PATH="$${CARGO_HOME}/bin:$${PATH}"
         EOF
 
@@ -113,7 +113,7 @@ steps:
       - apt-get update
       - apt-get install -y --no-install-recommends nodejs npm
       - rm -rf /var/lib/apt/lists/*
-      - npm ci --cache .ci-cache/npm
+      - npm ci --cache "$NPM_CONFIG_CACHE"
       - npx playwright install chromium
       - node scripts/ooc_input_limits.mjs
 
