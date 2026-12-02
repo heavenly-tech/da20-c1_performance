@@ -39,9 +39,9 @@ steps:
       - |
         set -eu
         SHA12=$(printf '%.12s' "$CI_COMMIT_SHA")
-        IMG="da20-c1-performance:ci-${CI_PIPELINE_NUMBER}-${SHA12}"
-        trap 'docker rmi "$IMG" 2>/dev/null || true' EXIT
-        docker build --progress=plain -t "$IMG" .
+        IMG="da20-c1-performance:ci-${CI_PIPELINE_NUMBER}-$${SHA12}"
+        trap 'docker rmi "$$IMG" 2>/dev/null || true' EXIT
+        docker build --progress=plain -t "$$IMG" .
 
   - name: cleanup docker build image
     image: *docker_cli_image
@@ -53,8 +53,8 @@ steps:
     commands:
       - |
         SHA12=$(printf '%.12s' "$CI_COMMIT_SHA")
-        IMG="da20-c1-performance:ci-${CI_PIPELINE_NUMBER}-${SHA12}"
-        docker rmi "$IMG" 2>/dev/null || true
+        IMG="da20-c1-performance:ci-${CI_PIPELINE_NUMBER}-$${SHA12}"
+        docker rmi "$$IMG" 2>/dev/null || true
 
   - name: cleanup workspace caches
     image: *alpine_image

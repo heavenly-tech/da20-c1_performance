@@ -35,7 +35,7 @@ steps:
         export CARGO_TERM_COLOR=always
         export PLAYWRIGHT_BROWSERS_PATH=.ci-cache/ms-playwright
         export NPM_CONFIG_CACHE=.ci-cache/npm
-        export PATH="${CARGO_HOME}/bin:${PATH}"
+        export PATH="$${CARGO_HOME}/bin:$${PATH}"
         EOF
 
   - name: setup-toolchain
@@ -47,7 +47,7 @@ steps:
       - rustup component add rustfmt clippy rust-src
       - rustup target add wasm32-unknown-unknown
       - |
-        if [ ! -x "${CARGO_HOME}/bin/trunk" ]; then
+        if [ ! -x "$${CARGO_HOME}/bin/trunk" ]; then
           cargo install trunk --locked
         fi
 
@@ -77,8 +77,8 @@ steps:
           if trunk build --release; then
             exit 0
           fi
-          echo "trunk build failed (attempt ${attempt}/3), retrying..."
-          sleep $((attempt * 20))
+          echo "trunk build failed (attempt $${attempt}/3), retrying..."
+          sleep $$(($attempt * 20))
         done
         exit 1
 
