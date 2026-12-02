@@ -17,7 +17,7 @@ variables:
   - &alpine_image alpine:3.20
   - &ci_env_setup |
       set -a
-      . ./.ci-env
+      . "$CI_WORKSPACE/.ci-env"
       set +a
 
 steps:
