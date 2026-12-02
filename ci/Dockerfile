@@ -1,4 +1,5 @@
-# One-time CI base for Woodpecker agents (build and push before enabling pipelines).
+# Optional one-time CI base (not used by Woodpecker after amd64 retarget; build/push needs registry credentials).
+# Woodpecker CI uses rust:1.89.0-bookworm on omarchibald (linux/amd64) instead.
 # Pins: Rust 1.89, trunk 0.22.1, wasm-bindgen-cli 0.2.130 (matches Cargo.lock + Dockerfile).
 #
 # Example:

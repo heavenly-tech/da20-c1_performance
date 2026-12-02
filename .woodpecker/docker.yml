@@ -1,13 +1,11 @@
-# Multi-arch Docker image builds (one workflow permutation per platform).
-matrix:
-  ARCH: [amd64, arm64]
-
+# Docker image build for linux/amd64 on omarchibald (docker socket).
+# arm64 matrix leg removed: Mac mini agent (linux/arm64) is offline.
 when:
   - event: push
     branch: main
 
 labels:
-  platform: linux/${ARCH}
+  platform: linux/amd64
 
 variables:
   - &alpine_image alpine:3.20
@@ -21,13 +19,13 @@ steps:
       - apk add --no-cache bash
       - bash scripts/check-wasm-bindgen-pin.sh
 
-  - name: docker-${ARCH}
+  - name: docker-amd64
     image: *docker_cli_image
     pull: false
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     commands:
-      - docker buildx build --platform linux/${ARCH} --progress=plain .
+      - docker buildx build --platform linux/amd64 --progress=plain .
 
   - name: cleanup workspace caches
     image: *alpine_image
