@@ -1,5 +1,8 @@
 # Rust workspace CI on the omarchibald Woodpecker agent (linux/amd64).
 # Labels match heavenly-tech/ledger .woodpecker/ci.yml.
+#
+# Workspace: CI_WORKSPACE=/woodpecker/src (per-pipeline volume). Steps run in-tree;
+# no nested docker runs. E2E binds 127.0.0.1:18081 inside the step network namespace.
 when:
   - event: pull_request
   - event: push
