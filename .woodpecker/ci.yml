@@ -21,9 +21,10 @@ variables:
       export RUSTUP_HOME=/cache/rustup
       export PLAYWRIGHT_BROWSERS_PATH=/cache/ms-playwright
       export NPM_CONFIG_CACHE=/cache/npm
+      export XDG_CACHE_HOME=/cache
       export PATH="$${CARGO_HOME}/bin:/usr/local/cargo/bin:$${PATH}"
       mkdir -p "$${CARGO_HOME}/bin" "$${CARGO_TARGET_DIR}" "$${RUSTUP_HOME}" \
-        "$${PLAYWRIGHT_BROWSERS_PATH}" "$${NPM_CONFIG_CACHE}"
+        "$${PLAYWRIGHT_BROWSERS_PATH}" "$${NPM_CONFIG_CACHE}" "$${XDG_CACHE_HOME}"
 
 steps:
   - name: setup-toolchain
@@ -63,6 +64,17 @@ steps:
             | tar -xz -C "$${CARGO_HOME}/bin" trunk
           "$${CARGO_HOME}/bin/trunk" --version
         fi
+      - |
+        set -eu
+        # Trunk prefers PATH wasm-bindgen when the version matches Trunk.toml.
+        # Its aarch64 linux download is glibc-gnu and needs GLIBC>=2.38 (bookworm=2.36).
+        WB_VER=0.2.130
+        if [ -x "$${CARGO_HOME}/bin/wasm-bindgen" ] && "$${CARGO_HOME}/bin/wasm-bindgen" -V | grep -Fq "$${WB_VER}"; then
+          echo "wasm-bindgen-cli $${WB_VER} already present"
+        else
+          cargo install wasm-bindgen-cli --locked --version "$${WB_VER}"
+        fi
+        wasm-bindgen -V
 
   - name: fmt
     image: *rust_image
