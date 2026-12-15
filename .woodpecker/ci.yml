@@ -1,0 +1,168 @@
+# Lint/build/test/e2e on any Woodpecker agent (omarchibald amd64 or Mac mini arm64).
+# Feature-branch pushes run only via pull_request (no push+PR double run).
+# Pins: Rust 1.100.1, trunk 0.22.1 (prebuilt). Shared named volume da20-ci-cache → /cache.
+when:
+  - event: pull_request
+  - event: push
+    branch: main
+  - event: manual
+
+concurrency: 1
+
+variables:
+  - &rust_image rust:1.100.1-bookworm
+  - &alpine_image alpine:3.20
+  - &ci_env |
+      set -eu
+      export CARGO_HOME=/cache/cargo
+      export CARGO_TARGET_DIR=/cache/target
+      export CARGO_TERM_COLOR=always
+      export CARGO_INCREMENTAL=0
+      export RUSTUP_HOME=/cache/rustup
+      export PLAYWRIGHT_BROWSERS_PATH=/cache/ms-playwright
+      export NPM_CONFIG_CACHE=/cache/npm
+      export PATH="$${CARGO_HOME}/bin:/usr/local/cargo/bin:$${PATH}"
+      mkdir -p "$${CARGO_HOME}/bin" "$${CARGO_TARGET_DIR}" "$${RUSTUP_HOME}" \
+        "$${PLAYWRIGHT_BROWSERS_PATH}" "$${NPM_CONFIG_CACHE}"
+
+steps:
+  - name: setup-toolchain
+    image: *rust_image
+    pull: false
+    volumes:
+      - da20-ci-cache:/cache
+    commands:
+      - *ci_env
+      - |
+        set -eu
+        # Seed rustup home from the image once so later steps share components/targets.
+        if [ ! -d "$${RUSTUP_HOME}/toolchains" ] || [ -z "$$(ls -A "$${RUSTUP_HOME}/toolchains" 2>/dev/null || true)" ]; then
+          if [ -d /usr/local/rustup/toolchains ]; then
+            cp -a /usr/local/rustup/. "$${RUSTUP_HOME}/"
+          else
+            rustup toolchain install 1.100.1 --profile minimal
+          fi
+        fi
+        rustup default 1.100.1
+        rustup component add rustfmt clippy rust-src
+        rustup target add wasm32-unknown-unknown
+        rustup show
+      - |
+        set -eu
+        TRUNK_VER=0.22.1
+        if [ -x "$${CARGO_HOME}/bin/trunk" ] && "$${CARGO_HOME}/bin/trunk" --version | grep -Fq "$${TRUNK_VER}"; then
+          echo "trunk $${TRUNK_VER} already present"
+        else
+          case "$$(uname -m)" in
+            x86_64) triple=x86_64-unknown-linux-gnu ;;
+            aarch64|arm64) triple=aarch64-unknown-linux-gnu ;;
+            *) echo "unsupported arch for trunk: $$(uname -m)" >&2; exit 1 ;;
+          esac
+          curl -fsSL "https://github.com/trunk-rs/trunk/releases/download/v$${TRUNK_VER}/trunk-$${triple}.tar.gz" \
+            | tar -xz -C "$${CARGO_HOME}/bin" trunk
+          "$${CARGO_HOME}/bin/trunk" --version
+        fi
+
+  - name: fmt
+    image: *rust_image
+    pull: false
+    depends_on:
+      - setup-toolchain
+    volumes:
+      - da20-ci-cache:/cache
+    commands:
+      - *ci_env
+      - cargo fmt --all -- --check
+
+  - name: wasm-bindgen-cli pin matches Cargo.lock
+    image: *alpine_image
+    pull: false
+    depends_on:
+      - setup-toolchain
+    commands:
+      - apk add --no-cache bash
+      - bash scripts/check-wasm-bindgen-pin.sh
+
+  - name: wasm build
+    image: *rust_image
+    pull: false
+    depends_on:
+      - fmt
+      - wasm-bindgen-cli pin matches Cargo.lock
+    directory: crates/da20-ui
+    volumes:
+      - da20-ci-cache:/cache
+    commands:
+      - *ci_env
+      - |
+        set -eu
+        for attempt in 1 2 3; do
+          if trunk build --release; then
+            exit 0
+          fi
+          echo "trunk build failed (attempt $${attempt}/3), retrying in $$((attempt * 20))s..."
+          sleep $$((attempt * 20))
+        done
+        exit 1
+
+  - name: clippy
+    image: *rust_image
+    pull: false
+    depends_on:
+      - wasm build
+    volumes:
+      - da20-ci-cache:/cache
+    commands:
+      - *ci_env
+      - cargo clippy --workspace --all-targets -- -D warnings
+
+  - name: test
+    image: *rust_image
+    pull: false
+    depends_on:
+      - clippy
+    volumes:
+      - da20-ci-cache:/cache
+    commands:
+      - *ci_env
+      - cargo test --workspace
+
+  - name: build server
+    image: *rust_image
+    pull: false
+    depends_on:
+      - test
+    volumes:
+      - da20-ci-cache:/cache
+    commands:
+      - *ci_env
+      - cargo build --release -p da20-server
+
+  - name: e2e out-of-chart inputs
+    image: *rust_image
+    pull: false
+    depends_on:
+      - build server
+    volumes:
+      - da20-ci-cache:/cache
+    environment:
+      MANAGE_SERVER: "1"
+    commands:
+      - *ci_env
+      - apt-get update
+      - apt-get install -y --no-install-recommends nodejs npm
+      - rm -rf /var/lib/apt/lists/*
+      - npm ci --cache "$${NPM_CONFIG_CACHE}"
+      - DEBIAN_FRONTEND=noninteractive npx playwright install --with-deps chromium
+      - node scripts/ooc_input_limits.mjs
+
+  - name: cleanup workspace
+    image: *alpine_image
+    pull: false
+    failure: ignore
+    depends_on:
+      - e2e out-of-chart inputs
+    when:
+      - status: [success, failure]
+    commands:
+      - rm -rf node_modules
