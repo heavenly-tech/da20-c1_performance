@@ -1,0 +1,61 @@
+# Native linux/amd64 image build on omarchibald (docker.sock). Build-only — no registry push.
+# Limited to main/tags (and manual) so PR commits are not double-checked with a full image matrix.
+# Requires trusted volumes for /var/run/docker.sock (same as heavenly-tech/ledger).
+when:
+  - event: push
+    branch: main
+  - event: tag
+  - event: manual
+
+depends_on:
+  - ci
+
+labels:
+  platform: linux/amd64
+
+variables:
+  - &alpine_image alpine:3.20
+  - &docker_cli_image docker:27.4.0-cli
+
+steps:
+  - name: wasm-bindgen-cli pin matches Cargo.lock
+    image: *alpine_image
+    pull: false
+    commands:
+      - apk add --no-cache bash
+      - bash scripts/check-wasm-bindgen-pin.sh
+
+  - name: docker-amd64
+    image: *docker_cli_image
+    pull: false
+    depends_on:
+      - wasm-bindgen-cli pin matches Cargo.lock
+    timeout: 120
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    commands:
+      - |
+        set -eu
+        SHA12=$$(printf '%.12s' "$CI_COMMIT_SHA")
+        IMG="da20-c1-performance:ci-${CI_PIPELINE_NUMBER}-$${SHA12}-amd64"
+        cleanup() { docker rmi "$$IMG" >/dev/null 2>&1 || true; }
+        trap cleanup EXIT
+        DOCKER_BUILDKIT=1 docker build --platform linux/amd64 --progress=plain \
+          --build-arg TARGETARCH=amd64 -t "$$IMG" "$CI_WORKSPACE"
+
+  - name: cleanup docker image
+    image: *docker_cli_image
+    pull: false
+    failure: ignore
+    depends_on:
+      - docker-amd64
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    when:
+      - status: [success, failure]
+    commands:
+      - |
+        set -eu
+        SHA12=$$(printf '%.12s' "$CI_COMMIT_SHA")
+        IMG="da20-c1-performance:ci-${CI_PIPELINE_NUMBER}-$${SHA12}-amd64"
+        docker rmi "$$IMG" >/dev/null 2>&1 || true
