@@ -5,10 +5,10 @@
  *   cd crates/da20-ui && trunk build --release
  *   cargo build --release -p da20-server
  *   (dist at repo-root dist/ — Dockerfile layout)
- *   npx --yes playwright install chromium
+ *   bunx playwright install chromium
  *
  * Run (starts da20-server when MANAGE_SERVER is unset or "1"):
- *   node scripts/cruise_inputs_typing.mjs
+ *   bun scripts/cruise_inputs_typing.mjs
  */
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
