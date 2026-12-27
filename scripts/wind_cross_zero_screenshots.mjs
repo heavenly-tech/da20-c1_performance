@@ -3,9 +3,9 @@
  *
  * Prereqs:
  *   trunk build --release (in crates/da20-ui) → repo dist/
- *   npx --yes playwright install chromium
+ *   bunx playwright install chromium
  *
- *   BASE_URL=http://127.0.0.1:18080 LABEL=main OUT_DIR=/opt/cursor/artifacts node scripts/wind_cross_zero_screenshots.mjs
+ *   BASE_URL=http://127.0.0.1:18080 LABEL=main OUT_DIR=/opt/cursor/artifacts bun scripts/wind_cross_zero_screenshots.mjs
  */
 import { chromium } from "playwright";
 import { createHash } from "node:crypto";

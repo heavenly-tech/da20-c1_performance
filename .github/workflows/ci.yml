@@ -58,12 +58,16 @@ jobs:
         run: cargo test --workspace
       - name: build server
         run: cargo build --release -p da20-server
+      - name: install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
       - name: install Playwright
-        run: npm install
+        run: bun install --frozen-lockfile
       - name: install Playwright Chromium
-        run: npx playwright install chromium
+        run: bunx playwright install chromium
       - name: E2E out-of-chart inputs
-        run: node scripts/ooc_input_limits.mjs
+        run: bun scripts/ooc_input_limits.mjs
 
   docker:
     strategy:

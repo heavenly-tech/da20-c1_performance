@@ -2,8 +2,8 @@
  * Takeoff sweep obstacle stepper + table with ft/m unit toggle (ES/EN).
  *
  *   cargo build --release -p da20-server
- *   npx --yes playwright install chromium
- *   OUT_DIR=/opt/cursor/artifacts node scripts/screenshot_takeoff_sweep_obstacle_units.mjs
+ *   bunx playwright install chromium
+ *   OUT_DIR=/opt/cursor/artifacts bun scripts/screenshot_takeoff_sweep_obstacle_units.mjs
  */
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";

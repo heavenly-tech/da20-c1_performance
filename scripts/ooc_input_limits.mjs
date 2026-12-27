@@ -4,9 +4,9 @@
  * Prereqs:
  *   cd crates/da20-ui && trunk build --release
  *   cargo build --release -p da20-server
- *   npx --yes playwright install chromium
+ *   bunx playwright install chromium
  *
- *   node scripts/ooc_input_limits.mjs
+ *   bun scripts/ooc_input_limits.mjs
  */
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
